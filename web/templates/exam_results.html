@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Exam Results - Exam System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-success text-white text-center">
+                <h3 class="mb-0"><i class="bi bi-check-circle"></i> Exam Submitted Successfully!</h3>
+            </div>
+            <div class="card-body text-center py-5">
+                <div class="mb-4">
+                    <h1 class="display-1 fw-bold" style="color: #667eea;">
+                        {{ "%.1f"|format(result.score) }}%
+                    </h1>
+                    <p class="lead text-muted">Your Score</p>
+                </div>
+                
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <h5 class="text-muted mb-0">Points Earned</h5>
+                                <h2 class="fw-bold">{{ "%.1f"|format(result.earned_points) }}</h2>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <h5 class="text-muted mb-0">Total Points</h5>
+                                <h2 class="fw-bold">{{ result.total_points }}</h2>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <hr class="my-4">
+                
+                <h4 class="mb-3">Detailed Results</h4>
+                
+                {% for detail in result.detailed_results %}
+                <div class="card mb-3 text-start">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                                <h6 class="card-title">
+                                    Question {{ loop.index }}
+                                    {% if detail.is_correct %}
+                                    <span class="badge bg-success">
+                                        <i class="bi bi-check-circle"></i> Correct
+                                    </span>
+                                    {% else %}
+                                    <span class="badge bg-danger">
+                                        <i class="bi bi-x-circle"></i> Incorrect
+                                    </span>
+                                    {% endif %}
+                                </h6>
+                                <p class="mb-2">{{ detail.question_text }}</p>
+                                
+                                <div class="mt-2">
+                                    <strong>Your Answer:</strong> 
+                                    <span class="{% if detail.is_correct %}text-success{% else %}text-danger{% endif %}">
+                                        {{ detail.student_answer if detail.student_answer else '(No answer)' }}
+                                    </span>
+                                </div>
+                                
+                                {% if not detail.is_correct %}
+                                <div class="mt-1">
+                                    <strong>Correct Answer:</strong> 
+                                    <span class="text-success">{{ detail.correct_answer }}</span>
+                                </div>
+                                {% endif %}
+                            </div>
+                            <div class="ms-3">
+                                <span class="badge bg-info">
+                                    {{ "%.1f"|format(detail.points_earned) }}/{{ detail.max_points }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+                
+                <div class="mt-4">
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-lg">
+                        <i class="bi bi-house-door"></i> Back to Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

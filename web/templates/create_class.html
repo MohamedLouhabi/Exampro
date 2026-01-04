@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Create Class - ExamPro{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <!-- Header -->
+            <div class="mb-4">
+                <h1 class="display-5 mb-2">
+                    <i class="bi bi-plus-circle me-2 text-primary"></i>
+                    Create New Class
+                </h1>
+                <p class="text-muted">Add a new class to organize your students and exams</p>
+            </div>
+
+            <!-- Form Card -->
+            <div class="card glass-card">
+                <div class="card-body p-4">
+                    <form method="POST" action="{{ url_for('create_class') }}">
+                        <!-- Class Name -->
+                        <div class="mb-4">
+                            <label for="name" class="form-label fw-bold">
+                                <i class="bi bi-bookmark me-2"></i>Class Name
+                            </label>
+                            <input type="text" 
+                                   class="form-control form-control-lg" 
+                                   id="name" 
+                                   name="name" 
+                                   placeholder="e.g., Computer Science 101" 
+                                   required>
+                            <div class="form-text">Give your class a clear, descriptive name</div>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="mb-4">
+                            <label for="description" class="form-label fw-bold">
+                                <i class="bi bi-text-paragraph me-2"></i>Description
+                            </label>
+                            <textarea class="form-control" 
+                                      id="description" 
+                                      name="description" 
+                                      rows="4" 
+                                      placeholder="Describe what this class covers..."
+                                      required></textarea>
+                            <div class="form-text">Provide details about the class content and objectives</div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="d-flex gap-2 justify-content-end">
+                            <a href="{{ url_for('manage_classes') }}" class="btn btn-outline-secondary">
+                                <i class="bi bi-x-circle me-2"></i>Cancel
+                            </a>
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="bi bi-check-circle me-2"></i>Create Class
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Tips Card -->
+            <div class="card glass-card mt-4">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-3">
+                        <i class="bi bi-lightbulb text-warning me-2"></i>Tips for Creating Classes
+                    </h6>
+                    <ul class="mb-0">
+                        <li>Use clear, descriptive names that students will recognize</li>
+                        <li>Include course level or number if applicable</li>
+                        <li>Describe prerequisites or expected knowledge in the description</li>
+                        <li>You can enroll students and assign exams after creating the class</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

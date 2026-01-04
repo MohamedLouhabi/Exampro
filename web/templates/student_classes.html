@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}My Classes - ExamPro{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card glass-card">
+                <div class="card-body">
+                    <h1 class="display-5 mb-2">
+                        <i class="bi bi-book-fill me-2 text-primary"></i>
+                        My Classes
+                    </h1>
+                    <p class="lead text-muted mb-0">
+                        View your enrolled classes and upcoming exams
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Classes Grid -->
+    {% if classes %}
+    <div class="row g-4">
+        {% for class in classes %}
+        <div class="col-lg-4 col-md-6">
+            <div class="card glass-card hover-lift h-100">
+                <div class="card-header bg-gradient-primary text-white">
+                    <h5 class="mb-0">{{ class.name }}</h5>
+                </div>
+                <div class="card-body">
+                    <p class="card-text text-muted mb-3">{{ class.description }}</p>
+                    
+                    <div class="mb-3">
+                        <small class="text-muted">
+                            <i class="bi bi-person-fill me-2"></i>
+                            <strong>Instructor:</strong> {{ class.teacher_name }}
+                        </small>
+                    </div>
+
+                    <hr>
+
+                    <div class="d-flex justify-content-between align-items-center">
+                        <small class="text-muted">
+                            <i class="bi bi-calendar-check me-1"></i>
+                            Enrolled
+                        </small>
+                        <span class="badge bg-success">
+                            <i class="bi bi-check-circle me-1"></i>Active
+                        </span>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent border-0">
+                    <a href="{{ url_for('dashboard') }}#exams" class="btn btn-outline-primary w-100">
+                        <i class="bi bi-file-earmark-text me-2"></i>View Exams
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Summary Card -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card glass-card">
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-4">
+                            <i class="bi bi-book display-4 text-primary mb-2"></i>
+                            <h3>{{ classes|length }}</h3>
+                            <p class="text-muted mb-0">Enrolled Classes</p>
+                        </div>
+                        <div class="col-md-4">
+                            <i class="bi bi-people display-4 text-success mb-2"></i>
+                            <h3>{{ classes|map(attribute='teacher_name')|unique|list|length }}</h3>
+                            <p class="text-muted mb-0">Instructors</p>
+                        </div>
+                        <div class="col-md-4">
+                            <i class="bi bi-check-circle display-4 text-info mb-2"></i>
+                            <h3>{{ classes|length }}</h3>
+                            <p class="text-muted mb-0">Active Enrollments</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% else %}
+    <!-- Empty State -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card glass-card">
+                <div class="card-body text-center py-5">
+                    <i class="bi bi-inbox display-1 text-muted mb-4"></i>
+                    <h3 class="text-muted mb-3">Not Enrolled in Any Classes</h3>
+                    <p class="text-muted mb-4">
+                        You haven't been enrolled in any classes yet.<br>
+                        Please contact your instructor to get enrolled.
+                    </p>
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-lg">
+                        <i class="bi bi-house me-2"></i>Back to Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.hover-lift {
+    transition: all 0.3s ease;
+}
+.hover-lift:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+}
+.bg-gradient-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+</style>
+{% endblock %}

@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+
+{% block title %}{{ class_info.name if class_info else 'Class' }} - ExamPro{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    {% if class_info %}
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card glass-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h1 class="display-5 mb-2">
+                                <i class="bi bi-book me-2 text-primary"></i>
+                                {{ class_info.name }}
+                            </h1>
+                            <p class="lead text-muted">{{ class_info.description }}</p>
+                            <div class="d-flex gap-3 mt-3">
+                                <span class="badge bg-primary fs-6">
+                                    <i class="bi bi-person-fill me-1"></i>
+                                    {{ students|length }} Student{{ 's' if students|length != 1 else '' }}
+                                </span>
+                                <span class="badge bg-info fs-6">
+                                    <i class="bi bi-calendar me-1"></i>
+                                    Created {{ class_info.created_at[:10] }}
+                                </span>
+                            </div>
+                        </div>
+                        <a href="{{ url_for('manage_classes') }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-2"></i>Back to Classes
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Enrolled Students -->
+        <div class="col-lg-6">
+            <div class="card glass-card h-100">
+                <div class="card-header bg-gradient-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="bi bi-people me-2"></i>Enrolled Students
+                    </h4>
+                </div>
+                <div class="card-body">
+                    {% if students %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Email</th>
+                                        <th>Enrolled</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for student in students %}
+                                    <tr>
+                                        <td>
+                                            <i class="bi bi-person-circle me-2"></i>
+                                            <strong>{{ student.full_name }}</strong>
+                                            <br>
+                                            <small class="text-muted">@{{ student.username }}</small>
+                                        </td>
+                                        <td>{{ student.email }}</td>
+                                        <td>
+                                            <small class="text-muted">{{ student.enrolled_at[:10] }}</small>
+                                        </td>
+                                        <td>
+                                            <form method="POST" 
+                                                  action="{{ url_for('remove_student', class_id=class_id, student_id=student.id) }}"
+                                                  style="display: inline;"
+                                                  onsubmit="return confirm('Remove {{ student.full_name }} from this class?');">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                    <i class="bi bi-x-circle"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="bi bi-person-x display-1 text-muted"></i>
+                            <p class="text-muted mt-3">No students enrolled yet</p>
+                            <p class="small text-muted">Use the panel on the right to enroll students</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Enroll Students -->
+        <div class="col-lg-6">
+            <div class="card glass-card h-100">
+                <div class="card-header bg-gradient-success text-white">
+                    <h4 class="mb-0">
+                        <i class="bi bi-person-plus me-2"></i>Add Students
+                    </h4>
+                </div>
+                <div class="card-body">
+                    {% if all_students %}
+                        <div class="mb-3">
+                            <input type="text" 
+                                   id="studentSearch" 
+                                   class="form-control" 
+                                   placeholder="Search students...">
+                        </div>
+                        <div class="list-group" id="studentList" style="max-height: 400px; overflow-y: auto;">
+                            {% for student in all_students %}
+                                {% set enrolled = students|selectattr('id', 'equalto', student.id)|list|length > 0 %}
+                                <div class="list-group-item student-item" data-name="{{ student.full_name|lower }}">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <h6 class="mb-1">{{ student.full_name }}</h6>
+                                            <small class="text-muted">{{ student.email }}</small>
+                                        </div>
+                                        {% if enrolled %}
+                                            <span class="badge bg-success">
+                                                <i class="bi bi-check-circle me-1"></i>Enrolled
+                                            </span>
+                                        {% else %}
+                                            <form method="POST" 
+                                                  action="{{ url_for('enroll_student', class_id=class_id, student_id=student.id) }}"
+                                                  style="display: inline;">
+                                                <button type="submit" class="btn btn-sm btn-primary">
+                                                    <i class="bi bi-plus-circle me-1"></i>Enroll
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="bi bi-inbox display-1 text-muted"></i>
+                            <p class="text-muted mt-3">No students available</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Class Statistics -->
+        <div class="col-12">
+            <div class="card glass-card">
+                <div class="card-header bg-gradient-info text-white">
+                    <h4 class="mb-0">
+                        <i class="bi bi-graph-up me-2"></i>Class Statistics
+                    </h4>
+                </div>
+                <div class="card-body">
+                    {% if statistics %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Exam</th>
+                                        <th>Attempts</th>
+                                        <th>Average Score</th>
+                                        <th>Highest</th>
+                                        <th>Lowest</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for stat in statistics %}
+                                    <tr>
+                                        <td><strong>{{ stat.exam_title }}</strong></td>
+                                        <td>{{ stat.attempts }}</td>
+                                        <td>
+                                            <span class="badge bg-{% if stat.avg_score >= 70 %}success{% elif stat.avg_score >= 50 %}warning{% else %}danger{% endif %}">
+                                                {{ stat.avg_score }}%
+                                            </span>
+                                        </td>
+                                        <td>{{ stat.max_score if stat.max_score else 'N/A' }}</td>
+                                        <td>{{ stat.min_score if stat.min_score else 'N/A' }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="bi bi-bar-chart display-4 text-muted"></i>
+                            <p class="text-muted mt-3">No exam statistics yet</p>
+                            <p class="small text-muted">Statistics will appear after students take exams</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-danger">
+        <i class="bi bi-exclamation-triangle me-2"></i>
+        Class not found
+    </div>
+    {% endif %}
+</div>
+
+<script>
+// Student search functionality
+document.getElementById('studentSearch')?.addEventListener('input', function(e) {
+    const searchTerm = e.target.value.toLowerCase();
+    const students = document.querySelectorAll('.student-item');
+    
+    students.forEach(student => {
+        const name = student.getAttribute('data-name');
+        if (name.includes(searchTerm)) {
+            student.style.display = 'block';
+        } else {
+            student.style.display = 'none';
+        }
+    });
+});
+</script>
+
+<style>
+.bg-gradient-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+.bg-gradient-success {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+.bg-gradient-info {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+}
+</style>
+{% endblock %}

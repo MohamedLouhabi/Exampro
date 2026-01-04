@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+
+{% block title %}Create Question - ExamPro{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <!-- Header -->
+            <div class="mb-4">
+                <h1 class="display-5 mb-2">
+                    <i class="bi bi-plus-circle me-2 text-primary"></i>
+                    Create New Question
+                </h1>
+                <p class="text-muted">Add a question to your question bank</p>
+            </div>
+
+            <!-- Form Card -->
+            <div class="card glass-card">
+                <div class="card-body p-4">
+                    <form method="POST" action="{{ url_for('create_question') }}" id="questionForm">
+                        <!-- Question Type -->
+                        <div class="mb-4">
+                            <label for="question_type" class="form-label fw-bold">
+                                <i class="bi bi-card-list me-2"></i>Question Type
+                            </label>
+                            <select class="form-select form-select-lg" 
+                                    id="question_type" 
+                                    name="question_type" 
+                                    required
+                                    onchange="updateFormFields()">
+                                <option value="">-- Select Type --</option>
+                                <option value="multiple_choice">Multiple Choice</option>
+                                <option value="true_false">True/False</option>
+                                <option value="short_answer">Short Answer</option>
+                                <option value="essay">Essay</option>
+                            </select>
+                        </div>
+
+                        <!-- Question Text -->
+                        <div class="mb-4">
+                            <label for="question_text" class="form-label fw-bold">
+                                <i class="bi bi-question-circle me-2"></i>Question Text
+                            </label>
+                            <textarea class="form-control" 
+                                      id="question_text" 
+                                      name="question_text" 
+                                      rows="3" 
+                                      placeholder="Enter your question here..."
+                                      required></textarea>
+                        </div>
+
+                        <!-- Multiple Choice Options -->
+                        <div id="mcqOptions" style="display: none;">
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">
+                                    <i class="bi bi-list-ol me-2"></i>Answer Options
+                                </label>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <input type="text" 
+                                               class="form-control" 
+                                               name="option_1" 
+                                               placeholder="Option 1">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <input type="text" 
+                                               class="form-control" 
+                                               name="option_2" 
+                                               placeholder="Option 2">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <input type="text" 
+                                               class="form-control" 
+                                               name="option_3" 
+                                               placeholder="Option 3">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <input type="text" 
+                                               class="form-control" 
+                                               name="option_4" 
+                                               placeholder="Option 4">
+                                    </div>
+                                </div>
+                                <small class="form-text text-muted">Enter 2-4 options</small>
+                            </div>
+                        </div>
+
+                        <!-- Correct Answer -->
+                        <div id="correctAnswerField" class="mb-4">
+                            <label for="correct_answer" class="form-label fw-bold">
+                                <i class="bi bi-check-circle me-2"></i>Correct Answer
+                            </label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="correct_answer" 
+                                   name="correct_answer" 
+                                   placeholder="Enter the correct answer">
+                            <small class="form-text text-muted" id="answerHint">
+                                For MCQ: Enter exact text from options above
+                            </small>
+                        </div>
+
+                        <!-- Keywords (for auto-grading) -->
+                        <div id="keywordsField" class="mb-4" style="display: none;">
+                            <label for="keywords" class="form-label fw-bold">
+                                <i class="bi bi-tags me-2"></i>Keywords (for auto-grading)
+                            </label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="keywords" 
+                                   name="keywords" 
+                                   placeholder="e.g., python,function,loop">
+                            <small class="form-text text-muted">
+                                Comma-separated keywords to check in student answers
+                            </small>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <!-- Category -->
+                            <div class="col-md-4">
+                                <label for="category" class="form-label fw-bold">
+                                    <i class="bi bi-bookmark me-2"></i>Category
+                                </label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       id="category" 
+                                       name="category" 
+                                       placeholder="e.g., Mathematics"
+                                       required
+                                       list="categoryList">
+                                <datalist id="categoryList">
+                                    <option value="Mathematics">
+                                    <option value="Programming">
+                                    <option value="Science">
+                                    <option value="Geography">
+                                    <option value="History">
+                                </datalist>
+                            </div>
+
+                            <!-- Difficulty -->
+                            <div class="col-md-4">
+                                <label for="difficulty" class="form-label fw-bold">
+                                    <i class="bi bi-speedometer me-2"></i>Difficulty
+                                </label>
+                                <select class="form-select" id="difficulty" name="difficulty" required>
+                                    <option value="">-- Select --</option>
+                                    <option value="Easy">Easy</option>
+                                    <option value="Medium">Medium</option>
+                                    <option value="Hard">Hard</option>
+                                </select>
+                            </div>
+
+                            <!-- Points -->
+                            <div class="col-md-4">
+                                <label for="points" class="form-label fw-bold">
+                                    <i class="bi bi-trophy me-2"></i>Points
+                                </label>
+                                <input type="number" 
+                                       class="form-control" 
+                                       id="points" 
+                                       name="points" 
+                                       value="1" 
+                                       min="1" 
+                                       max="10" 
+                                       required>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="d-flex gap-2 justify-content-end">
+                            <a href="{{ url_for('question_bank') }}" class="btn btn-outline-secondary">
+                                <i class="bi bi-x-circle me-2"></i>Cancel
+                            </a>
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="bi bi-check-circle me-2"></i>Create Question
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Tips Card -->
+            <div class="card glass-card mt-4">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-3">
+                        <i class="bi bi-lightbulb text-warning me-2"></i>Tips for Creating Questions
+                    </h6>
+                    <ul class="mb-0">
+                        <li><strong>Multiple Choice:</strong> Provide 2-4 clear options with one correct answer</li>
+                        <li><strong>True/False:</strong> Make clear statements that are unambiguously true or false</li>
+                        <li><strong>Short Answer:</strong> Add keywords to help auto-grading check student responses</li>
+                        <li><strong>Essay:</strong> Use keywords to identify key concepts that should appear in answers</li>
+                        <li><strong>Points:</strong> Assign higher points to more difficult or important questions</li>
+                        <li><strong>Categories:</strong> Use consistent category names for better organization</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function updateFormFields() {
+    const questionType = document.getElementById('question_type').value;
+    const mcqOptions = document.getElementById('mcqOptions');
+    const correctAnswerField = document.getElementById('correctAnswerField');
+    const keywordsField = document.getElementById('keywordsField');
+    const answerHint = document.getElementById('answerHint');
+    const correctAnswer = document.getElementById('correct_answer');
+    
+    // Reset
+    mcqOptions.style.display = 'none';
+    keywordsField.style.display = 'none';
+    correctAnswerField.style.display = 'block';
+    
+    // Make MCQ options not required by default
+    document.querySelectorAll('[name^="option_"]').forEach(opt => {
+        opt.required = false;
+    });
+    
+    if (questionType === 'multiple_choice') {
+        mcqOptions.style.display = 'block';
+        answerHint.textContent = 'Enter the exact text of the correct option';
+        correctAnswer.required = true;
+        // Make at least 2 options required
+        document.querySelector('[name="option_1"]').required = true;
+        document.querySelector('[name="option_2"]').required = true;
+        
+    } else if (questionType === 'true_false') {
+        correctAnswerField.style.display = 'block';
+        answerHint.textContent = 'Enter "True" or "False"';
+        correctAnswer.value = 'True';
+        correctAnswer.required = true;
+        
+    } else if (questionType === 'short_answer') {
+        correctAnswerField.style.display = 'block';
+        keywordsField.style.display = 'block';
+        answerHint.textContent = 'Provide the expected answer';
+        correctAnswer.required = true;
+        
+    } else if (questionType === 'essay') {
+        correctAnswerField.style.display = 'none';
+        keywordsField.style.display = 'block';
+        correctAnswer.required = false;
+        correctAnswer.value = '';
+    }
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    updateFormFields();
+});
+
+// Form validation
+document.getElementById('questionForm').addEventListener('submit', function(e) {
+    const questionType = document.getElementById('question_type').value;
+    const correctAnswer = document.getElementById('correct_answer').value;
+    
+    if (questionType === 'true_false') {
+        if (correctAnswer !== 'True' && correctAnswer !== 'False') {
+            e.preventDefault();
+            alert('For True/False questions, correct answer must be "True" or "False"');
+            return false;
+        }
+    }
+    
+    if (questionType === 'multiple_choice') {
+        const options = [];
+        for (let i = 1; i <= 4; i++) {
+            const opt = document.querySelector(`[name="option_${i}"]`).value;
+            if (opt) options.push(opt);
+        }
+        
+        if (options.length < 2) {
+            e.preventDefault();
+            alert('Please provide at least 2 options for multiple choice questions');
+            return false;
+        }
+        
+        if (!options.includes(correctAnswer)) {
+            e.preventDefault();
+            alert('Correct answer must match one of the options exactly');
+            return false;
+        }
+    }
+});
+</script>
+
+<style>
+.form-select-lg,
+.form-control-lg {
+    font-size: 1.1rem;
+    padding: 0.75rem 1rem;
+}
+</style>
+{% endblock %}

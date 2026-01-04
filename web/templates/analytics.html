@@ -1,0 +1,427 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics Dashboard - ExamPro{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card glass-card">
+                <div class="card-body">
+                    <h1 class="display-5 mb-2">
+                        <i class="bi bi-graph-up me-2 text-primary"></i>
+                        Analytics Dashboard
+                    </h1>
+                    <p class="lead text-muted mb-0">
+                        Comprehensive performance metrics and insights
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Key Metrics Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-3 col-md-6">
+            <div class="card glass-card text-center metric-card">
+                <div class="card-body">
+                    <i class="bi bi-people-fill display-3 text-primary mb-3"></i>
+                    <h3 class="mb-1" id="total-students">{{ analytics.get('total_students', 0) }}</h3>
+                    <p class="text-muted mb-0">Total Students</p>
+                    <div class="trend-badge">
+                        <span class="badge bg-success">
+                            <i class="bi bi-arrow-up"></i> Active
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card glass-card text-center metric-card">
+                <div class="card-body">
+                    <i class="bi bi-file-earmark-text-fill display-3 text-success mb-3"></i>
+                    <h3 class="mb-1" id="total-exams">{{ analytics.get('total_exams', 0) }}</h3>
+                    <p class="text-muted mb-0">Total Exams</p>
+                    <div class="trend-badge">
+                        <span class="badge bg-info">
+                            <i class="bi bi-graph-up"></i> Growing
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card glass-card text-center metric-card">
+                <div class="card-body">
+                    <i class="bi bi-clipboard-check-fill display-3 text-info mb-3"></i>
+                    <h3 class="mb-1" id="total-attempts">{{ analytics.get('total_attempts', 0) }}</h3>
+                    <p class="text-muted mb-0">Total Attempts</p>
+                    <div class="trend-badge">
+                        <span class="badge bg-primary">
+                            <i class="bi bi-activity"></i> Active
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card glass-card text-center metric-card">
+                <div class="card-body">
+                    <i class="bi bi-trophy-fill display-3 text-warning mb-3"></i>
+                    <h3 class="mb-1" id="avg-score">{{ "%.1f"|format(analytics.get('avg_score', 0)) }}%</h3>
+                    <p class="text-muted mb-0">Average Score</p>
+                    <div class="trend-badge">
+                        <span class="badge bg-{% if analytics.get('avg_score', 0) >= 70 %}success{% elif analytics.get('avg_score', 0) >= 50 %}warning{% else %}danger{% endif %}">
+                            Performance
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row 1 -->
+    <div class="row g-4 mb-4">
+        <!-- Performance Distribution -->
+        <div class="col-lg-6">
+            <div class="card glass-card h-100">
+                <div class="card-header bg-gradient-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-pie-chart me-2"></i>
+                        Score Distribution
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="scoreDistributionChart" height="250"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Exam Performance Trend -->
+        <div class="col-lg-6">
+            <div class="card glass-card h-100">
+                <div class="card-header bg-gradient-success text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-graph-up me-2"></i>
+                        Performance Trend
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="performanceTrendChart" height="250"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row 2 -->
+    <div class="row g-4 mb-4">
+        <!-- Class Performance Comparison -->
+        <div class="col-lg-8">
+            <div class="card glass-card h-100">
+                <div class="card-header bg-gradient-info text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-bar-chart me-2"></i>
+                        Class Performance Comparison
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="classComparisonChart" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Question Difficulty Analysis -->
+        <div class="col-lg-4">
+            <div class="card glass-card h-100">
+                <div class="card-header bg-gradient-warning text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-speedometer me-2"></i>
+                        Question Difficulty
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="difficultyChart" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detailed Statistics Table -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card glass-card">
+                <div class="card-header bg-gradient-dark text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-table me-2"></i>
+                        Detailed Exam Statistics
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Exam Title</th>
+                                    <th>Class</th>
+                                    <th>Attempts</th>
+                                    <th>Avg Score</th>
+                                    <th>Highest</th>
+                                    <th>Lowest</th>
+                                    <th>Pass Rate</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% if analytics.get('exam_stats') %}
+                                    {% for stat in analytics.get('exam_stats', []) %}
+                                    <tr>
+                                        <td><strong>{{ stat.get('exam_title', 'N/A') }}</strong></td>
+                                        <td><span class="badge bg-secondary">{{ stat.get('class_name', 'N/A') }}</span></td>
+                                        <td>{{ stat.get('attempts', 0) }}</td>
+                                        <td>
+                                            <span class="badge bg-{% if stat.get('avg_score', 0) >= 70 %}success{% elif stat.get('avg_score', 0) >= 50 %}warning{% else %}danger{% endif %}">
+                                                {{ "%.1f"|format(stat.get('avg_score', 0)) }}%
+                                            </span>
+                                        </td>
+                                        <td>{{ stat.get('max_score', 0) }}%</td>
+                                        <td>{{ stat.get('min_score', 0) }}%</td>
+                                        <td>
+                                            {% set pass_rate = ((stat.get('avg_score', 0) / 100) * 100) if stat.get('avg_score') else 0 %}
+                                            <div class="progress" style="height: 20px;">
+                                                <div class="progress-bar bg-{% if pass_rate >= 70 %}success{% elif pass_rate >= 50 %}warning{% else %}danger{% endif %}" 
+                                                     style="width: {{ pass_rate }}%">
+                                                    {{ "%.0f"|format(pass_rate) }}%
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-{% if stat.get('status') == 'active' %}success{% else %}secondary{% endif %}">
+                                                {{ stat.get('status', 'N/A')|title }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                {% else %}
+                                    <tr>
+                                        <td colspan="8" class="text-center text-muted py-4">
+                                            No exam statistics available yet
+                                        </td>
+                                    </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Chart.js Library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+// Sample data - in production, this would come from backend
+const analyticsData = {{ analytics|tojson|safe if analytics else '{}' }};
+
+// Score Distribution Pie Chart
+const scoreDistCtx = document.getElementById('scoreDistributionChart');
+if (scoreDistCtx) {
+    new Chart(scoreDistCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Excellent (90-100%)', 'Good (70-89%)', 'Fair (50-69%)', 'Poor (0-49%)'],
+            datasets: [{
+                data: [25, 45, 20, 10], // Replace with real data
+                backgroundColor: [
+                    'rgba(16, 185, 129, 0.8)',
+                    'rgba(59, 130, 246, 0.8)',
+                    'rgba(251, 191, 36, 0.8)',
+                    'rgba(239, 68, 68, 0.8)'
+                ],
+                borderWidth: 2,
+                borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        padding: 15,
+                        font: {
+                            size: 12
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+// Performance Trend Line Chart
+const trendCtx = document.getElementById('performanceTrendChart');
+if (trendCtx) {
+    new Chart(trendCtx, {
+        type: 'line',
+        data: {
+            labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6'],
+            datasets: [{
+                label: 'Average Score',
+                data: [65, 72, 78, 75, 82, 85],
+                borderColor: 'rgba(59, 130, 246, 1)',
+                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                tension: 0.4,
+                fill: true,
+                pointRadius: 5,
+                pointHoverRadius: 7
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    ticks: {
+                        callback: function(value) {
+                            return value + '%';
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+// Class Comparison Bar Chart
+const classCtx = document.getElementById('classComparisonChart');
+if (classCtx) {
+    new Chart(classCtx, {
+        type: 'bar',
+        data: {
+            labels: ['CS 101', 'Data Structures', 'Algorithms', 'Web Dev', 'Databases'],
+            datasets: [{
+                label: 'Average Score',
+                data: [85, 78, 82, 90, 75],
+                backgroundColor: [
+                    'rgba(102, 126, 234, 0.8)',
+                    'rgba(118, 75, 162, 0.8)',
+                    'rgba(16, 185, 129, 0.8)',
+                    'rgba(251, 191, 36, 0.8)',
+                    'rgba(59, 130, 246, 0.8)'
+                ],
+                borderColor: [
+                    'rgba(102, 126, 234, 1)',
+                    'rgba(118, 75, 162, 1)',
+                    'rgba(16, 185, 129, 1)',
+                    'rgba(251, 191, 36, 1)',
+                    'rgba(59, 130, 246, 1)'
+                ],
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    ticks: {
+                        callback: function(value) {
+                            return value + '%';
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+// Question Difficulty Polar Chart
+const diffCtx = document.getElementById('difficultyChart');
+if (diffCtx) {
+    new Chart(diffCtx, {
+        type: 'polarArea',
+        data: {
+            labels: ['Easy', 'Medium', 'Hard'],
+            datasets: [{
+                data: [40, 45, 15],
+                backgroundColor: [
+                    'rgba(16, 185, 129, 0.6)',
+                    'rgba(251, 191, 36, 0.6)',
+                    'rgba(239, 68, 68, 0.6)'
+                ],
+                borderColor: '#fff',
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        padding: 10
+                    }
+                }
+            }
+        }
+    });
+}
+</script>
+
+<style>
+.metric-card {
+    transition: transform 0.3s ease;
+    position: relative;
+    overflow: hidden;
+}
+.metric-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+}
+.trend-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+}
+.bg-gradient-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+.bg-gradient-success {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+.bg-gradient-info {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+}
+.bg-gradient-warning {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+}
+.bg-gradient-dark {
+    background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+}
+canvas {
+    max-height: 300px;
+}
+</style>
+{% endblock %}

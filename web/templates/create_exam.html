@@ -1,0 +1,351 @@
+{% extends "base.html" %}
+
+{% block title %}Create Exam - ExamPro{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-11">
+            <!-- Header -->
+            <div class="mb-4">
+                <h1 class="display-5 mb-2">
+                    <i class="bi bi-file-earmark-plus me-2 text-primary"></i>
+                    Create New Exam
+                </h1>
+                <p class="text-muted">Build your exam by selecting questions and assigning to classes</p>
+            </div>
+
+            <form method="POST" action="{{ url_for('create_exam') }}" id="examForm">
+                <div class="row g-4">
+                    <!-- Left Column: Exam Details -->
+                    <div class="col-lg-4">
+                        <!-- Exam Information -->
+                        <div class="card glass-card sticky-top" style="top: 20px;">
+                            <div class="card-header bg-gradient-primary text-white">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-info-circle me-2"></i>Exam Details
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <!-- Title -->
+                                <div class="mb-3">
+                                    <label for="title" class="form-label fw-bold">
+                                        <i class="bi bi-pencil me-2"></i>Exam Title
+                                    </label>
+                                    <input type="text" 
+                                           class="form-control" 
+                                           id="title" 
+                                           name="title" 
+                                           placeholder="e.g., Midterm Exam" 
+                                           required>
+                                </div>
+
+                                <!-- Description -->
+                                <div class="mb-3">
+                                    <label for="description" class="form-label fw-bold">
+                                        <i class="bi bi-text-paragraph me-2"></i>Description
+                                    </label>
+                                    <textarea class="form-control" 
+                                              id="description" 
+                                              name="description" 
+                                              rows="3" 
+                                              placeholder="Exam description..."
+                                              required></textarea>
+                                </div>
+
+                                <!-- Duration -->
+                                <div class="mb-4">
+                                    <label for="duration" class="form-label fw-bold">
+                                        <i class="bi bi-clock me-2"></i>Duration (minutes)
+                                    </label>
+                                    <input type="number" 
+                                           class="form-control" 
+                                           id="duration" 
+                                           name="duration" 
+                                           value="60" 
+                                           min="5" 
+                                           max="300" 
+                                           required>
+                                </div>
+
+                                <!-- Summary -->
+                                <div class="alert alert-info mb-0">
+                                    <h6 class="fw-bold mb-2">
+                                        <i class="bi bi-clipboard-check me-2"></i>Summary
+                                    </h6>
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span>Questions:</span>
+                                        <strong id="selectedCount">0</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span>Total Points:</span>
+                                        <strong id="totalPoints">0</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Classes:</span>
+                                        <strong id="classCount">0</strong>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card-footer bg-transparent">
+                                <button type="submit" class="btn btn-primary w-100 btn-lg">
+                                    <i class="bi bi-check-circle me-2"></i>Create Exam
+                                </button>
+                                <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary w-100 mt-2">
+                                    <i class="bi bi-x-circle me-2"></i>Cancel
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Middle Column: Question Selection -->
+                    <div class="col-lg-5">
+                        <div class="card glass-card">
+                            <div class="card-header bg-gradient-success text-white">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-list-check me-2"></i>Select Questions
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                {% if questions %}
+                                    <!-- Search -->
+                                    <div class="mb-3">
+                                        <input type="text" 
+                                               id="searchQuestions" 
+                                               class="form-control" 
+                                               placeholder="Search questions...">
+                                    </div>
+
+                                    <!-- Filter by Category -->
+                                    <div class="mb-3">
+                                        <select id="filterCategory" class="form-select">
+                                            <option value="all">All Categories</option>
+                                            {% set categories = questions|map(attribute='category')|unique|list %}
+                                            {% for cat in categories %}
+                                            <option value="{{ cat }}">{{ cat }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+
+                                    <!-- Select All -->
+                                    <div class="mb-3">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAll()">
+                                            Select All
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="deselectAll()">
+                                            Deselect All
+                                        </button>
+                                    </div>
+
+                                    <!-- Questions List -->
+                                    <div style="max-height: 600px; overflow-y: auto;">
+                                        {% for question in questions %}
+                                        <div class="form-check mb-3 p-3 border rounded question-item" 
+                                             data-category="{{ question.category }}"
+                                             data-text="{{ question.question_text|lower }}"
+                                             data-points="{{ question.points }}">
+                                            <input class="form-check-input question-checkbox" 
+                                                   type="checkbox" 
+                                                   name="question_ids[]" 
+                                                   value="{{ question.id }}" 
+                                                   id="q{{ question.id }}"
+                                                   data-points="{{ question.points }}"
+                                                   onchange="updateSummary()">
+                                            <label class="form-check-label w-100" for="q{{ question.id }}">
+                                                <div class="d-flex justify-content-between">
+                                                    <div class="flex-grow-1">
+                                                        <strong>{{ question.question_text[:100] }}{{ '...' if question.question_text|length > 100 else '' }}</strong>
+                                                        <div class="mt-2">
+                                                            <span class="badge bg-secondary me-1">{{ question.category }}</span>
+                                                            <span class="badge bg-{% if question.difficulty == 'Easy' %}success{% elif question.difficulty == 'Medium' %}warning{% else %}danger{% endif %} me-1">
+                                                                {{ question.difficulty }}
+                                                            </span>
+                                                            <span class="badge bg-{% if question.question_type == 'multiple_choice' %}primary{% elif question.question_type == 'true_false' %}success{% elif question.question_type == 'short_answer' %}info{% else %}warning{% endif %}">
+                                                                {{ question.question_type|replace('_', ' ')|title }}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="ms-3">
+                                                        <span class="badge bg-dark">{{ question.points }} pts</span>
+                                                    </div>
+                                                </div>
+                                            </label>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                {% else %}
+                                    <div class="text-center py-5">
+                                        <i class="bi bi-inbox display-1 text-muted"></i>
+                                        <h5 class="text-muted mt-3">No Questions Available</h5>
+                                        <p class="text-muted">Create questions first in your Question Bank</p>
+                                        <a href="{{ url_for('create_question') }}" class="btn btn-primary">
+                                            <i class="bi bi-plus-circle me-2"></i>Create Questions
+                                        </a>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Class Assignment -->
+                    <div class="col-lg-3">
+                        <div class="card glass-card">
+                            <div class="card-header bg-gradient-info text-white">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-people me-2"></i>Assign to Classes
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                {% if classes %}
+                                    <p class="text-muted small mb-3">
+                                        Select which classes can access this exam
+                                    </p>
+                                    
+                                    <!-- Select All Classes -->
+                                    <div class="mb-3">
+                                        <button type="button" class="btn btn-sm btn-outline-primary w-100" onclick="selectAllClasses()">
+                                            <i class="bi bi-check-all me-1"></i>Select All Classes
+                                        </button>
+                                    </div>
+
+                                    <!-- Class Checkboxes -->
+                                    {% for class in classes %}
+                                    <div class="form-check mb-3 p-3 border rounded class-item">
+                                        <input class="form-check-input class-checkbox" 
+                                               type="checkbox" 
+                                               name="class_ids[]" 
+                                               value="{{ class.id }}" 
+                                               id="c{{ class.id }}"
+                                               onchange="updateSummary()">
+                                        <label class="form-check-label w-100" for="c{{ class.id }}">
+                                            <strong>{{ class.name }}</strong>
+                                            <br>
+                                            <small class="text-muted">
+                                                <i class="bi bi-person-fill me-1"></i>
+                                                {{ class.student_count }} student{{ 's' if class.student_count != 1 else '' }}
+                                            </small>
+                                        </label>
+                                    </div>
+                                    {% endfor %}
+
+                                    <div class="alert alert-warning mt-3">
+                                        <small>
+                                            <i class="bi bi-info-circle me-1"></i>
+                                            Only students in selected classes will see this exam
+                                        </small>
+                                    </div>
+                                {% else %}
+                                    <div class="text-center py-4">
+                                        <i class="bi bi-inbox text-muted display-4"></i>
+                                        <p class="text-muted mt-3 mb-3">No classes yet</p>
+                                        <a href="{{ url_for('create_class') }}" class="btn btn-sm btn-primary">
+                                            <i class="bi bi-plus-circle me-1"></i>Create Class
+                                        </a>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// Update summary counts
+function updateSummary() {
+    const selectedQuestions = document.querySelectorAll('.question-checkbox:checked');
+    const selectedClasses = document.querySelectorAll('.class-checkbox:checked');
+    
+    let totalPoints = 0;
+    selectedQuestions.forEach(q => {
+        totalPoints += parseInt(q.getAttribute('data-points'));
+    });
+    
+    document.getElementById('selectedCount').textContent = selectedQuestions.length;
+    document.getElementById('totalPoints').textContent = totalPoints;
+    document.getElementById('classCount').textContent = selectedClasses.length;
+}
+
+// Select/Deselect all questions
+function selectAll() {
+    document.querySelectorAll('.question-checkbox').forEach(cb => {
+        if (cb.closest('.question-item').style.display !== 'none') {
+            cb.checked = true;
+        }
+    });
+    updateSummary();
+}
+
+function deselectAll() {
+    document.querySelectorAll('.question-checkbox').forEach(cb => cb.checked = false);
+    updateSummary();
+}
+
+// Select all classes
+function selectAllClasses() {
+    document.querySelectorAll('.class-checkbox').forEach(cb => cb.checked = true);
+    updateSummary();
+}
+
+// Search questions
+document.getElementById('searchQuestions')?.addEventListener('input', function(e) {
+    const searchTerm = e.target.value.toLowerCase();
+    document.querySelectorAll('.question-item').forEach(item => {
+        const text = item.getAttribute('data-text');
+        item.style.display = text.includes(searchTerm) ? 'block' : 'none';
+    });
+});
+
+// Filter by category
+document.getElementById('filterCategory')?.addEventListener('change', function(e) {
+    const category = e.target.value;
+    document.querySelectorAll('.question-item').forEach(item => {
+        if (category === 'all' || item.getAttribute('data-category') === category) {
+            item.style.display = 'block';
+        } else {
+            item.style.display = 'none';
+        }
+    });
+});
+
+// Form validation
+document.getElementById('examForm')?.addEventListener('submit', function(e) {
+    const selectedQuestions = document.querySelectorAll('.question-checkbox:checked');
+    const selectedClasses = document.querySelectorAll('.class-checkbox:checked');
+    
+    if (selectedQuestions.length === 0) {
+        e.preventDefault();
+        alert('Please select at least one question for the exam');
+        return false;
+    }
+    
+    if (selectedClasses.length === 0) {
+        e.preventDefault();
+        alert('Please assign the exam to at least one class');
+        return false;
+    }
+});
+</script>
+
+<style>
+.bg-gradient-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+.bg-gradient-success {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+.bg-gradient-info {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+}
+.sticky-top {
+    position: sticky;
+    z-index: 10;
+}
+.question-item:hover,
+.class-item:hover {
+    background-color: rgba(102, 126, 234, 0.05);
+}
+</style>
+{% endblock %}
