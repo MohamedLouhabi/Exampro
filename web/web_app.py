@@ -561,10 +561,7 @@ def exam_results(attempt_id):
         
         if result['success']:
             return render_template('exam_results.html',
-                                 score=result['score'],
-                                 total_points=result['total_points'],
-                                 percentage=result['percentage'],
-                                 detailed_results=result.get('detailed_results', []))
+                                 result=result)
         else:
             flash('Results not found', 'danger')
             return redirect(url_for('dashboard'))
@@ -671,11 +668,12 @@ def approve_registration(request_id):
         admin_server = get_admin_server()
         notes = request.form.get('notes', '')
         
+        # XML-RPC doesn't support keyword arguments - use positional only
         result = admin_server.approve_registration(
             session['user_id'], 
             request_id, 
-            approved=True, 
-            notes=notes
+            True,  # approved
+            notes
         )
         
         if result['success']:
@@ -695,11 +693,12 @@ def reject_registration(request_id):
         admin_server = get_admin_server()
         notes = request.form.get('notes', 'Registration rejected')
         
+        # XML-RPC doesn't support keyword arguments - use positional only
         result = admin_server.approve_registration(
             session['user_id'], 
             request_id, 
-            approved=False, 
-            notes=notes
+            False,  # rejected
+            notes
         )
         
         if result['success']:
@@ -722,34 +721,49 @@ def analytics():
     try:
         exam_server = get_exam_server()
         
-        # Collect analytics data
-        analytics_data = {
-            'total_students': 0,
-            'total_exams': 0,
-            'total_attempts': 0,
-            'avg_score': 0,
-            'exam_stats': []
-        }
+        # Get comprehensive analytics using new function
+        analytics_result = exam_server.get_teacher_analytics(session['session_id'])
         
-        # Get classes and their stats
-        classes_result = exam_server.get_my_classes(session['session_id'])
-        if classes_result['success']:
-            classes = classes_result['classes']
-            for cls in classes:
-                stats = exam_server.get_class_statistics(session['session_id'], cls['id'])
-                if stats['success']:
-                    analytics_data['exam_stats'].extend(stats.get('statistics', []))
-        
-        # Calculate totals
-        if analytics_data['exam_stats']:
-            analytics_data['total_exams'] = len(analytics_data['exam_stats'])
-            total_attempts = sum(s.get('attempts', 0) for s in analytics_data['exam_stats'])
-            analytics_data['total_attempts'] = total_attempts
+        if analytics_result.get('success'):
+            analytics_data = {
+                'total_students': analytics_result.get('total_students', 0),
+                'total_exams': analytics_result.get('total_exams', 0),
+                'total_attempts': analytics_result.get('total_attempts', 0),
+                'avg_score': analytics_result.get('avg_score', 0),
+                'exam_stats': analytics_result.get('exam_stats', []),
+                'class_performance': analytics_result.get('class_performance', [])
+            }
+        else:
+            # Fallback to old method
+            analytics_data = {
+                'total_students': 0,
+                'total_exams': 0,
+                'total_attempts': 0,
+                'avg_score': 0,
+                'exam_stats': [],
+                'class_performance': []
+            }
             
-            if total_attempts > 0:
-                avg = sum(s.get('avg_score', 0) * s.get('attempts', 0) 
-                         for s in analytics_data['exam_stats']) / total_attempts
-                analytics_data['avg_score'] = avg
+            # Get classes and their stats
+            classes_result = exam_server.get_my_classes(session['session_id'])
+            if classes_result['success']:
+                classes = classes_result['classes']
+                for cls in classes:
+                    analytics_data['total_students'] += cls.get('student_count', 0)
+                    stats = exam_server.get_class_statistics(session['session_id'], cls['id'])
+                    if stats['success']:
+                        analytics_data['exam_stats'].extend(stats.get('statistics', []))
+            
+            # Calculate totals
+            if analytics_data['exam_stats']:
+                analytics_data['total_exams'] = len(analytics_data['exam_stats'])
+                total_attempts = sum(s.get('attempts', 0) for s in analytics_data['exam_stats'])
+                analytics_data['total_attempts'] = total_attempts
+                
+                if total_attempts > 0:
+                    avg = sum(s.get('avg_score', 0) * s.get('attempts', 0) 
+                             for s in analytics_data['exam_stats']) / total_attempts
+                    analytics_data['avg_score'] = avg
         
         return render_template('analytics.html', analytics=analytics_data)
     except Exception as e:
@@ -790,7 +804,8 @@ def mark_notification_read(notif_id):
 def get_unread_count():
     try:
         admin_server = get_admin_server()
-        result = admin_server.get_notifications(session['user_id'], unread_only=True)
+        # XML-RPC doesn't support keyword arguments - use positional only
+        result = admin_server.get_notifications(session['user_id'], True)  # unread_only=True
         count = len(result.get('notifications', [])) if result['success'] else 0
         return jsonify({'count': count})
     except:

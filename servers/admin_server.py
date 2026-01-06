@@ -83,6 +83,7 @@ class AdminServer:
                 year_of_study INTEGER NOT NULL,
                 major TEXT NOT NULL,
                 phone TEXT,
+                password TEXT NOT NULL,
                 status TEXT DEFAULT 'pending',
                 submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 processed_at TIMESTAMP,
@@ -90,6 +91,12 @@ class AdminServer:
                 notes TEXT
             )
         ''')
+        
+        # Add password column if it doesn't exist (for existing databases)
+        try:
+            cursor.execute("ALTER TABLE registration_requests ADD COLUMN password TEXT")
+        except sqlite3.OperationalError:
+            pass  # Column already exists
         
         # Admin actions log
         cursor.execute('''
@@ -225,12 +232,15 @@ class AdminServer:
                 if cursor.fetchone():
                     return {'success': False, 'message': 'Student ID already registered'}
             
+            # Hash the password before storing
+            password_hash = hashlib.sha256(password.encode()).hexdigest()
+            
             # Create registration request
             cursor.execute('''
                 INSERT INTO registration_requests 
-                (username, email, full_name, student_id, year_of_study, major, phone)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            ''', (username, email, full_name, student_id, year_of_study, major, phone))
+                (username, email, full_name, student_id, year_of_study, major, phone, password)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (username, email, full_name, student_id, year_of_study, major, phone, password_hash))
             
             request_id = cursor.lastrowid
             conn.commit()
@@ -304,8 +314,9 @@ class AdminServer:
                 return {'success': False, 'message': 'Unauthorized'}
             
             # Get request details
+            # Returns: 0=username, 1=email, 2=full_name, 3=student_id, 4=year_of_study, 5=major, 6=phone, 7=password
             cursor.execute('''
-                SELECT username, email, full_name, student_id, year_of_study, major, phone
+                SELECT username, email, full_name, student_id, year_of_study, major, phone, password
                 FROM registration_requests WHERE id = ?
             ''', (request_id,))
             request = cursor.fetchone()
@@ -313,26 +324,69 @@ class AdminServer:
             if not request:
                 return {'success': False, 'message': 'Request not found'}
             
+            # Extract values with clear names
+            username = request[0]
+            email = request[1]
+            full_name = request[2]
+            student_id = request[3]
+            year_of_study = request[4]
+            major = request[5]
+            phone = request[6] if len(request) > 6 else ''
+            password_hash = request[7] if len(request) > 7 else None
+            
             if approved:
-                # Generate temporary password
-                temp_password = secrets.token_urlsafe(12)
-                password_hash = hashlib.sha256(temp_password.encode()).hexdigest()
+                # Use the password from registration, or generate one if missing (for old records)
+                if not password_hash:
+                    temp_password = secrets.token_urlsafe(12)
+                    password_hash = hashlib.sha256(temp_password.encode()).hexdigest()
+                    temp_password_note = f" Temporary password: {temp_password}"
+                else:
+                    temp_password_note = ""
                 
-                # Create user account
+                # Create user account in admin.db
                 cursor.execute('''
                     INSERT INTO users 
                     (username, password, role, full_name, email, student_id, 
                      year_of_study, major, phone, status, approved_at, approved_by)
                     VALUES (?, ?, 'student', ?, ?, ?, ?, ?, ?, 'active', CURRENT_TIMESTAMP, ?)
-                ''', (request[0], password_hash, request[2], request[3], request[4],
-                      request[5], request[6], request[7], admin_id))
+                ''', (username, password_hash, full_name, email, student_id,
+                      year_of_study, major, phone, admin_id))
                 
                 user_id = cursor.lastrowid
+                
+                # Also create user in exam_system.db so they can log in through exam server
+                # and teachers can see them for enrollment
+                exam_db_path = os.path.join(os.path.dirname(self.db_path), 'exam_system.db')
+                try:
+                    exam_conn = sqlite3.connect(exam_db_path)
+                    exam_cursor = exam_conn.cursor()
+                    
+                    # Check if user already exists in exam_system.db
+                    exam_cursor.execute("SELECT id FROM users WHERE username = ?", (username,))
+                    existing_user = exam_cursor.fetchone()
+                    if existing_user:
+                        # User already exists, skip
+                        exam_conn.close()
+                        print(f"ℹ️ Student {username} already exists in exam_system.db (ID: {existing_user[0]})")
+                    else:
+                        # Create user in exam_system.db
+                        exam_cursor.execute('''
+                            INSERT INTO users (username, password, role, full_name, email)
+                            VALUES (?, ?, 'student', ?, ?)
+                        ''', (username, password_hash, full_name, email))
+                        exam_user_id = exam_cursor.lastrowid
+                        exam_conn.commit()
+                        exam_conn.close()
+                        print(f"✅ Student {username} (ID: {exam_user_id}) added to exam_system.db - teachers can now see and enroll them")
+                except Exception as e:
+                    print(f"⚠️ Warning: Could not add student to exam_system.db: {e}")
+                    print(f"   Database path attempted: {exam_db_path}")
+                    # Continue anyway - user is still created in admin.db
                 
                 # Auto-enroll in courses for their year
                 cursor.execute('''
                     SELECT id FROM courses WHERE year_level = ?
-                ''', (request[5],))  # year_of_study
+                ''', (year_of_study,))
                 
                 course_ids = [row[0] for row in cursor.fetchall()]
                 for course_id in course_ids:
@@ -353,13 +407,14 @@ class AdminServer:
                 cursor.execute('''
                     INSERT INTO admin_log (admin_id, action, target_type, target_id, details)
                     VALUES (?, 'approve_registration', 'user', ?, ?)
-                ''', (admin_id, user_id, f'Approved registration for {request[0]}'))
+                ''', (admin_id, user_id, f'Approved registration for {username}'))
                 
                 # Notify student
+                notification_message = f'Your account has been approved. You can now log in with your registered password.{temp_password_note}'
                 cursor.execute('''
                     INSERT INTO notifications (user_id, type, title, message)
                     VALUES (?, 'account_approved', 'Account Approved!', ?)
-                ''', (user_id, f'Your account has been approved. Temporary password: {temp_password}. Please change it after first login.'))
+                ''', (user_id, notification_message))
                 
                 conn.commit()
                 conn.close()
@@ -368,7 +423,6 @@ class AdminServer:
                     'success': True,
                     'message': f'Registration approved. User created and enrolled in {len(course_ids)} courses.',
                     'user_id': user_id,
-                    'temp_password': temp_password,
                     'courses_enrolled': len(course_ids)
                 }
             else:
@@ -514,10 +568,17 @@ class AdminServer:
             return {'success': False, 'message': str(e)}
     
     def get_notifications(self, user_id, unread_only=False):
-        """Get user notifications"""
+        """Get user notifications - only for users that exist in admin.db"""
         try:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
+            
+            # First verify this user exists in admin.db
+            cursor.execute("SELECT id FROM users WHERE id = ?", (user_id,))
+            if not cursor.fetchone():
+                # User doesn't exist in admin.db, return empty notifications
+                conn.close()
+                return {'success': True, 'notifications': []}
             
             if unread_only:
                 cursor.execute('''
@@ -608,9 +669,9 @@ class AdminServer:
             
             stats = {}
             
-            # Total users by role (keys are already strings)
+            # Get users from admin.db
             cursor.execute("SELECT role, COUNT(*) FROM users GROUP BY role")
-            stats['users_by_role'] = dict(cursor.fetchall())
+            admin_users = dict(cursor.fetchall())
             
             # Pending registrations
             cursor.execute("SELECT COUNT(*) FROM registration_requests WHERE status = 'pending'")
@@ -624,13 +685,105 @@ class AdminServer:
             cursor.execute("SELECT year_level, COUNT(*) FROM courses GROUP BY year_level")
             stats['courses_by_year'] = {str(k): v for k, v in cursor.fetchall()}
             
-            # Students by year (convert integer keys to strings)
+            # Students by year from admin.db
             cursor.execute("SELECT year_of_study, COUNT(*) FROM users WHERE role = 'student' GROUP BY year_of_study")
-            stats['students_by_year'] = {str(k): v for k, v in cursor.fetchall()}
+            admin_students_by_year = {str(k): v for k, v in cursor.fetchall() if k is not None}
             
             conn.close()
+            
+            # Also get users from exam_system.db (where teachers and students are actually stored)
+            exam_db_path = os.path.join(os.path.dirname(self.db_path), 'exam_system.db')
+            exam_users = {}
+            exam_students_by_year = {}
+            
+            try:
+                conn2 = sqlite3.connect(exam_db_path)
+                cursor2 = conn2.cursor()
+                
+                # Get users by role from exam_system.db
+                cursor2.execute("SELECT role, COUNT(*) FROM users GROUP BY role")
+                exam_users = dict(cursor2.fetchall())
+                
+                conn2.close()
+            except Exception as e:
+                print(f"Warning: Could not read exam_system.db: {e}")
+            
+            # Merge user counts - prefer exam_system.db counts for students/teachers
+            stats['users_by_role'] = {
+                'admin': admin_users.get('admin', 0),
+                'teacher': exam_users.get('teacher', 0) or admin_users.get('teacher', 0),
+                'student': exam_users.get('student', 0) or admin_users.get('student', 0)
+            }
+            
+            # Use admin.db students_by_year if available, otherwise empty
+            stats['students_by_year'] = admin_students_by_year if admin_students_by_year else {}
+            
             return {'success': True, 'statistics': stats}
             
+        except Exception as e:
+            return {'success': False, 'message': str(e)}
+    
+    def sync_students_to_exam_db(self, admin_id):
+        """Sync all approved students from admin.db to exam_system.db (for teachers to see them)"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Verify admin
+            cursor.execute("SELECT role FROM users WHERE id = ?", (admin_id,))
+            user = cursor.fetchone()
+            if not user or user[0] != 'admin':
+                return {'success': False, 'message': 'Unauthorized'}
+            
+            # Get all approved students from admin.db
+            cursor.execute('''
+                SELECT username, password, full_name, email
+                FROM users
+                WHERE role = 'student' AND status = 'active'
+            ''')
+            admin_students = cursor.fetchall()
+            conn.close()
+            
+            # Sync to exam_system.db
+            exam_db_path = os.path.join(os.path.dirname(self.db_path), 'exam_system.db')
+            synced_count = 0
+            skipped_count = 0
+            errors = []
+            
+            try:
+                exam_conn = sqlite3.connect(exam_db_path)
+                exam_cursor = exam_conn.cursor()
+                
+                for username, password_hash, full_name, email in admin_students:
+                    try:
+                        # Check if already exists
+                        exam_cursor.execute("SELECT id FROM users WHERE username = ?", (username,))
+                        if exam_cursor.fetchone():
+                            skipped_count += 1
+                            continue
+                        
+                        # Add student
+                        exam_cursor.execute('''
+                            INSERT INTO users (username, password, role, full_name, email)
+                            VALUES (?, ?, 'student', ?, ?)
+                        ''', (username, password_hash, full_name, email))
+                        synced_count += 1
+                    except Exception as e:
+                        errors.append(f"{username}: {str(e)}")
+                
+                exam_conn.commit()
+                exam_conn.close()
+                
+                return {
+                    'success': True,
+                    'message': f'Synced {synced_count} students to exam_system.db. {skipped_count} already existed.',
+                    'synced': synced_count,
+                    'skipped': skipped_count,
+                    'errors': errors
+                }
+            except Exception as e:
+                return {'success': False, 'message': f'Error accessing exam_system.db: {str(e)}'}
+                
         except Exception as e:
             return {'success': False, 'message': str(e)}
 

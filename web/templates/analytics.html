@@ -187,10 +187,10 @@
                                                 {{ "%.1f"|format(stat.get('avg_score', 0)) }}%
                                             </span>
                                         </td>
-                                        <td>{{ stat.get('max_score', 0) }}%</td>
-                                        <td>{{ stat.get('min_score', 0) }}%</td>
+                                        <td>{{ stat.get('highest', stat.get('max_score', 0)) }}%</td>
+                                        <td>{{ stat.get('lowest', stat.get('min_score', 0)) }}%</td>
                                         <td>
-                                            {% set pass_rate = ((stat.get('avg_score', 0) / 100) * 100) if stat.get('avg_score') else 0 %}
+                                            {% set pass_rate = stat.get('pass_rate', stat.get('avg_score', 0)) %}
                                             <div class="progress" style="height: 20px;">
                                                 <div class="progress-bar bg-{% if pass_rate >= 70 %}success{% elif pass_rate >= 50 %}warning{% else %}danger{% endif %}" 
                                                      style="width: {{ pass_rate }}%">
@@ -199,8 +199,8 @@
                                             </div>
                                         </td>
                                         <td>
-                                            <span class="badge bg-{% if stat.get('status') == 'active' %}success{% else %}secondary{% endif %}">
-                                                {{ stat.get('status', 'N/A')|title }}
+                                            <span class="badge bg-{% if stat.get('attempts', 0) > 0 %}success{% else %}secondary{% endif %}">
+                                                {% if stat.get('attempts', 0) > 0 %}Active{% else %}No Data{% endif %}
                                             </span>
                                         </td>
                                     </tr>

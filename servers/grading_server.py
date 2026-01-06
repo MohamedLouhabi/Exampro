@@ -194,6 +194,129 @@ class GradingServer:
         conn.close()
         return {'success': True, 'results': results}
     
+    def get_attempt_results(self, attempt_id):
+        """Get complete results for an attempt including score, percentage, and detailed results"""
+        if not self.question_server:
+            if not self.connect_to_question_server():
+                return {
+                    'success': False,
+                    'message': 'Cannot connect to Question Server'
+                }
+        
+        conn = sqlite3.connect('grading.db')
+        cursor = conn.cursor()
+        
+        # Get all submissions for this attempt
+        cursor.execute("""
+            SELECT question_id, student_answer, is_correct, points_earned
+            FROM answer_submissions
+            WHERE attempt_id = ?
+        """, (attempt_id,))
+        
+        submissions = cursor.fetchall()
+        conn.close()
+        
+        if not submissions:
+            return {
+                'success': False,
+                'message': 'No results found for this attempt'
+            }
+        
+        # Get exam_id from attempt_id (need to query exam_system.db or get from exam_server)
+        # For now, we'll get questions from the first submission's question_id
+        # But we need exam_id to get all questions properly
+        # Let's get question details from question server
+        detailed_results = []
+        total_points = 0
+        earned_points = 0
+        
+        for question_id, student_answer, is_correct, points_earned in submissions:
+            try:
+                # Get question details from question server
+                question = self.question_server.get_question(question_id)
+                if question:
+                    # get_question returns a dict directly with: id, question_text, question_type, options
+                    # We need to get correct_answer and points from the questions table
+                    # Query the questions database directly
+                    q_conn = sqlite3.connect('database/questions.db')
+                    q_cursor = q_conn.cursor()
+                    q_cursor.execute("""
+                        SELECT question_text, correct_answer, points
+                        FROM questions
+                        WHERE id = ?
+                    """, (question_id,))
+                    q_row = q_cursor.fetchone()
+                    q_conn.close()
+                    
+                    if q_row:
+                        question_text, correct_answer, max_points = q_row
+                        total_points += max_points
+                        earned_points += points_earned
+                        
+                        detailed_results.append({
+                            'question_id': question_id,
+                            'question_text': question_text,
+                            'student_answer': student_answer if student_answer else '(No answer)',
+                            'correct_answer': correct_answer or 'N/A',
+                            'is_correct': bool(is_correct),
+                            'points_earned': points_earned,
+                            'max_points': max_points
+                        })
+                    else:
+                        # Fallback if question not found in database
+                        max_points = points_earned if is_correct else points_earned * 2
+                        total_points += max_points
+                        earned_points += points_earned
+                        detailed_results.append({
+                            'question_id': question_id,
+                            'question_text': question.get('question_text', f'Question {question_id}'),
+                            'student_answer': student_answer if student_answer else '(No answer)',
+                            'correct_answer': 'N/A',
+                            'is_correct': bool(is_correct),
+                            'points_earned': points_earned,
+                            'max_points': max_points
+                        })
+                else:
+                    # Fallback if question server doesn't return the question
+                    max_points = points_earned if is_correct else points_earned * 2
+                    total_points += max_points
+                    earned_points += points_earned
+                    detailed_results.append({
+                        'question_id': question_id,
+                        'question_text': f'Question {question_id}',
+                        'student_answer': student_answer if student_answer else '(No answer)',
+                        'correct_answer': 'N/A',
+                        'is_correct': bool(is_correct),
+                        'points_earned': points_earned,
+                        'max_points': max_points
+                    })
+            except Exception as e:
+                # Fallback if we can't get question details
+                max_points = points_earned if is_correct else points_earned * 2
+                total_points += max_points
+                earned_points += points_earned
+                detailed_results.append({
+                    'question_id': question_id,
+                    'question_text': f'Question {question_id}',
+                    'student_answer': student_answer if student_answer else '(No answer)',
+                    'correct_answer': 'N/A',
+                    'is_correct': bool(is_correct),
+                    'points_earned': points_earned,
+                    'max_points': max_points
+                })
+        
+        # Calculate percentage score
+        score_percentage = (earned_points / total_points * 100) if total_points > 0 else 0
+        
+        return {
+            'success': True,
+            'score': round(score_percentage, 2),
+            'earned_points': round(earned_points, 2),
+            'total_points': total_points,
+            'percentage': round(score_percentage, 2),
+            'detailed_results': detailed_results
+        }
+    
     def get_statistics(self, exam_id):
         """Get statistics for an exam"""
         conn = sqlite3.connect('grading.db')
@@ -214,10 +337,8 @@ class GradingServer:
                                                    allow_none=True,
                                                    logRequests=False)
         
-        # Register functions
-        server.register_function(self.grade_exam, 'grade_exam')
-        server.register_function(self.get_attempt_details, 'get_attempt_details')
-        server.register_function(self.get_statistics, 'get_statistics')
+        # Register instance to expose all methods
+        server.register_instance(self)
         
         print(f"📊 Grading Server started on {self.host}:{self.port}")
         print("="*60)

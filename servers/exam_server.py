@@ -758,6 +758,121 @@ class ExamServer:
             'statistics': stats
         }
 
+    def get_teacher_analytics(self, session_id):
+        """Get comprehensive analytics for a teacher"""
+        if session_id not in self.active_sessions:
+            return {'success': False, 'message': 'Invalid session'}
+        
+        session = self.active_sessions[session_id]
+        if session['role'] != 'teacher':
+            return {'success': False, 'message': 'Access denied'}
+        
+        conn = sqlite3.connect(DATABASE_PATH)
+        cursor = conn.cursor()
+        
+        teacher_id = session['user_id']
+        
+        # Get total students in teacher's classes
+        cursor.execute("""
+            SELECT COUNT(DISTINCT ce.student_id)
+            FROM class_enrollments ce
+            JOIN classes c ON ce.class_id = c.id
+            WHERE c.teacher_id = ?
+        """, (teacher_id,))
+        total_students = cursor.fetchone()[0] or 0
+        
+        # Get total exams created by teacher
+        cursor.execute("""
+            SELECT COUNT(*) FROM exams WHERE created_by = ?
+        """, (teacher_id,))
+        total_exams = cursor.fetchone()[0] or 0
+        
+        # Get total attempts on teacher's exams
+        cursor.execute("""
+            SELECT COUNT(*) 
+            FROM exam_attempts ea
+            JOIN exams e ON ea.exam_id = e.id
+            WHERE e.created_by = ? AND ea.status = 'graded'
+        """, (teacher_id,))
+        total_attempts = cursor.fetchone()[0] or 0
+        
+        # Get average score across all teacher's exams
+        cursor.execute("""
+            SELECT AVG(ea.score)
+            FROM exam_attempts ea
+            JOIN exams e ON ea.exam_id = e.id
+            WHERE e.created_by = ? AND ea.status = 'graded'
+        """, (teacher_id,))
+        avg_result = cursor.fetchone()[0]
+        avg_score = round(avg_result, 2) if avg_result else 0
+        
+        # Get detailed exam statistics
+        cursor.execute("""
+            SELECT 
+                e.id,
+                e.title,
+                c.name as class_name,
+                COUNT(DISTINCT ea.id) as attempts,
+                AVG(ea.score) as avg_score,
+                MAX(ea.score) as highest,
+                MIN(ea.score) as lowest,
+                SUM(CASE WHEN ea.score >= 50 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(ea.id), 0) as pass_rate
+            FROM exams e
+            LEFT JOIN exam_assignments exa ON e.id = exa.exam_id
+            LEFT JOIN classes c ON exa.class_id = c.id
+            LEFT JOIN exam_attempts ea ON e.id = ea.exam_id AND ea.status = 'graded'
+            WHERE e.created_by = ?
+            GROUP BY e.id, e.title, c.name
+            ORDER BY e.created_at DESC
+        """, (teacher_id,))
+        
+        exam_stats = []
+        for row in cursor.fetchall():
+            exam_stats.append({
+                'exam_id': row[0],
+                'exam_title': row[1],
+                'class_name': row[2] or 'N/A',
+                'attempts': row[3] or 0,
+                'avg_score': round(row[4], 1) if row[4] else 0,
+                'highest': row[5] or 0,
+                'lowest': row[6] or 0,
+                'pass_rate': round(row[7], 0) if row[7] else 0
+            })
+        
+        # Get class performance comparison
+        cursor.execute("""
+            SELECT 
+                c.name,
+                COUNT(DISTINCT ce.student_id) as students,
+                AVG(ea.score) as avg_score
+            FROM classes c
+            LEFT JOIN class_enrollments ce ON c.id = ce.class_id
+            LEFT JOIN exam_assignments exa ON c.id = exa.class_id
+            LEFT JOIN exam_attempts ea ON exa.exam_id = ea.exam_id AND ea.status = 'graded'
+            WHERE c.teacher_id = ?
+            GROUP BY c.id, c.name
+        """, (teacher_id,))
+        
+        class_performance = []
+        for row in cursor.fetchall():
+            class_performance.append({
+                'class_name': row[0],
+                'students': row[1] or 0,
+                'avg_score': round(row[2], 1) if row[2] else 0
+            })
+        
+        conn.close()
+        
+        return {
+            'success': True,
+            'total_students': total_students,
+            'total_exams': total_exams,
+            'total_attempts': total_attempts,
+            'avg_score': avg_score,
+            'exam_stats': exam_stats,
+            'class_performance': class_performance
+        }
+
     def start_server(self):
         """Start the RPC server"""
         server = SimpleXMLRPCServer((self.host, self.port), allow_none=True, logRequests=False)

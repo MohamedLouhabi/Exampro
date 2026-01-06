@@ -359,6 +359,8 @@ class QuestionServer:
 
     def get_exam_questions(self, exam_id):
         """Get all questions for an exam (without answers)"""
+        import json
+        
         conn = sqlite3.connect(DATABASE_PATH)
         cursor = conn.cursor()
         
@@ -372,11 +374,21 @@ class QuestionServer:
         
         questions = []
         for row in cursor.fetchall():
+            # Parse options from JSON string to list
+            options = row[3]
+            if options:
+                try:
+                    options = json.loads(options)
+                except (json.JSONDecodeError, TypeError):
+                    options = []
+            else:
+                options = []
+            
             questions.append({
                 'id': row[0],
                 'question_text': row[1],
                 'question_type': row[2],
-                'options': row[3],
+                'options': options,
                 'points': row[4],
                 'order': row[5]
             })
